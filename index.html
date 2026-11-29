@@ -243,7 +243,15 @@
     タロット22枚・オラクル36枚の意味を学べる図鑑です。
   </p>
 
-
+<button
+  type="button"
+  id="cardGuideCloseTop"
+  class="secondary"
+  style="display:block;width:100%;margin:0 0 16px;"
+>
+  ← 占い画面へ戻る
+</button>
+  
 <!-- Ver.1.1 カード図鑑：検索・分類 -->
 <div id="cardGuideSearchControls">
 
@@ -365,7 +373,9 @@ cardGuideButton.addEventListener("click", () => {
   });
 });
 
-cardGuideClose.addEventListener("click", () => {
+const cardGuideCloseTop = document.getElementById("cardGuideCloseTop");
+
+function closeCardGuide() {
   cardGuideScreen.hidden = true;
   cardGuideButton.setAttribute("aria-expanded", "false");
   cardGuideButton.scrollIntoView({
@@ -373,7 +383,10 @@ cardGuideClose.addEventListener("click", () => {
     block: "center"
   });
   cardGuideButton.focus();
-});
+}
+
+cardGuideClose.addEventListener("click", closeCardGuide);
+cardGuideCloseTop.addEventListener("click", closeCardGuide);
 
 /* Ver.1.1: Card Guide basic list */
 const cardGuideList = document.getElementById("cardGuideList");

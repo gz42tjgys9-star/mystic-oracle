@@ -1267,8 +1267,11 @@ let pwaRegistration = null;
 let pwaWaitingWorker = null;
 let pwaUpdateDeferred = false;
 
+
 let pwaUpdateRequested = false;
+let pwaRequestedWorker = null;
 let pwaReloading = false;
+
 let pwaUpdateTimer = null;
 let pwaManualReloadRequired = false;
 
@@ -1376,10 +1379,13 @@ window.addEventListener('load', () => {
   const updateStatus =
     document.getElementById('pwaUpdateStatus');
 
+ 
   function resetPwaUpdateRequest(message) {
     clearTimeout(pwaUpdateTimer);
     pwaUpdateTimer = null;
     pwaUpdateRequested = false;
+    pwaRequestedWorker = null;
+
 
     if (updateStatus) {
       updateStatus.textContent = message;
@@ -1399,14 +1405,15 @@ window.addEventListener('load', () => {
     navigator.serviceWorker.addEventListener(
       'message',
       event => {
+        
         if (
           !event.data ||
           !pwaUpdateRequested ||
           pwaReloading ||
-          !pwaRegistration ||
-          !pwaRegistration.waiting ||
-          event.source !== pwaRegistration.waiting
+          !pwaRequestedWorker ||
+          event.source !== pwaRequestedWorker
         ) return;
+
 
         const data = event.data;
 
@@ -1471,9 +1478,15 @@ window.addEventListener('load', () => {
         clearTimeout(pwaUpdateTimer);
         pwaUpdateTimer = null;
 
+        
         /* 利用者が指示した通常の更新 */
-        if (pwaUpdateRequested) {
+        if (
+          pwaUpdateRequested &&
+          pwaRequestedWorker &&
+          currentController === pwaRequestedWorker
+        ) {
           pwaReloading = true;
+
 
           if (updateStatus) {
             updateStatus.textContent =
@@ -1484,11 +1497,14 @@ window.addEventListener('load', () => {
           return;
         }
 
+       
         /* 遅延更新・予期しない切り替え */
         pwaUpdateRequested = false;
+        pwaRequestedWorker = null;
         pwaUpdateDeferred = false;
         pwaWaitingWorker = null;
         pwaManualReloadRequired = true;
+
 
         renderPwaUpdateNotice();
       }
@@ -1537,8 +1553,11 @@ window.addEventListener('load', () => {
         return;
       }
 
+     
       pwaUpdateRequested = true;
+      pwaRequestedWorker = waitingWorker;
       pwaUpdateDeferred = false;
+
 
       if (updateStatus) {
         updateStatus.textContent =

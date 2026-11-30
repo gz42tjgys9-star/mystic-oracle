@@ -268,9 +268,21 @@
     role="status"
     aria-live="polite"
   ></p>
+
 </section>
 
+<button
+  type="button"
+  id="pwaUpdateReminder"
+  class="secondary"
+  style="width:100%;margin:0 0 16px;"
+  hidden
+>
+  🔄 更新があります（詳細を表示）
+</button>
+
 <div class="fortune-switch" role="group" aria-label="占いの種類を選択">
+
 
   <button type="button" id="tarotMode" class="active" aria-pressed="true">☾ タロット占い</button>
   <button type="button" id="oracleMode" aria-pressed="false">✦ オラクル占い</button>
@@ -1223,8 +1235,34 @@ window.addEventListener('focus',()=>{if(!$('dailyPanel').hidden)renderDaily()});
 
 
 /* Ver.1.2: PWA更新検出・待機状態管理 */
+
 let pwaRegistration = null;
 let pwaWaitingWorker = null;
+let pwaUpdateDeferred = false;
+
+function renderPwaUpdateNotice() {
+  const notice =
+    document.getElementById('pwaUpdateNotice');
+
+  const reminder =
+    document.getElementById('pwaUpdateReminder');
+
+  if (!notice || !reminder) return;
+
+  const updateAvailable = Boolean(
+    pwaRegistration &&
+    pwaWaitingWorker &&
+    pwaRegistration.waiting === pwaWaitingWorker &&
+    pwaWaitingWorker.state === 'installed' &&
+    navigator.serviceWorker.controller
+  );
+
+  notice.hidden =
+    !updateAvailable || pwaUpdateDeferred;
+
+  reminder.hidden =
+    !updateAvailable || !pwaUpdateDeferred;
+}
 
 function detectPwaUpdate(registration) {
   const waitingWorker = registration.waiting;
@@ -1233,10 +1271,67 @@ function detectPwaUpdate(registration) {
     waitingWorker &&
     navigator.serviceWorker.controller
   ) {
-    pwaWaitingWorker = waitingWorker;
-    console.info('PWA update is ready.');
+    if (pwaWaitingWorker !== waitingWorker) {
+      pwaUpdateDeferred = false;
+      pwaWaitingWorker = waitingWorker;
+
+      waitingWorker.addEventListener('statechange', () => {
+        detectPwaUpdate(registration);
+      });
+
+      console.info('PWA update is ready.');
+    }
+  } else {
+    pwaWaitingWorker = null;
+    pwaUpdateDeferred = false;
   }
+
+  renderPwaUpdateNotice();
 }
+
+window.addEventListener('load', () => {
+  const laterButton =
+    document.getElementById('pwaUpdateLater');
+
+  const reminderButton =
+    document.getElementById('pwaUpdateReminder');
+
+  const nowButton =
+    document.getElementById('pwaUpdateNow');
+
+  if (nowButton) {
+    nowButton.disabled = true;
+  }
+
+  if (laterButton) {
+    laterButton.addEventListener('click', () => {
+      if (!pwaRegistration) return;
+
+      pwaUpdateDeferred = true;
+      detectPwaUpdate(pwaRegistration);
+
+      if (reminderButton && !reminderButton.hidden) {
+        reminderButton.focus();
+      }
+    });
+  }
+
+  if (reminderButton) {
+    reminderButton.addEventListener('click', () => {
+      if (!pwaRegistration) return;
+
+      pwaUpdateDeferred = false;
+      detectPwaUpdate(pwaRegistration);
+
+      if (laterButton && pwaWaitingWorker) {
+        laterButton.focus();
+      }
+    });
+  }
+
+  renderPwaUpdateNotice();
+});
+
 
 if (
   'serviceWorker' in navigator &&
@@ -1385,6 +1480,18 @@ if (
 #pwaUpdateStatus {
   color: #e6c783;
   font-size: 13px;
+}
+
+
+/* Ver.1.2: 簡易更新通知 */
+#pwaUpdateReminder {
+  min-height: 44px;
+  border: 1px solid #bca064;
+  color: #e6c783;
+}
+
+#pwaUpdateReminder[hidden] {
+  display: none !important;
 }
 
 </style>

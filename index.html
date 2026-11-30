@@ -1236,9 +1236,14 @@ window.addEventListener('focus',()=>{if(!$('dailyPanel').hidden)renderDaily()});
 
 /* Ver.1.2: PWA更新検出・待機状態管理 */
 
+
 let pwaRegistration = null;
 let pwaWaitingWorker = null;
 let pwaUpdateDeferred = false;
+let pwaUpdateRequested = false;
+let pwaReloading = false;
+let pwaUpdateTimer = null;
+
 
 function renderPwaUpdateNotice() {
   const notice =
@@ -1260,9 +1265,31 @@ function renderPwaUpdateNotice() {
   notice.hidden =
     !updateAvailable || pwaUpdateDeferred;
 
+ 
   reminder.hidden =
     !updateAvailable || !pwaUpdateDeferred;
+
+  const nowButton =
+    document.getElementById('pwaUpdateNow');
+
+  const laterButton =
+    document.getElementById('pwaUpdateLater');
+
+  if (pwaUpdateRequested) {
+    notice.hidden = false;
+    reminder.hidden = true;
+  }
+
+  if (nowButton) {
+    nowButton.disabled =
+      !updateAvailable || pwaUpdateRequested;
+  }
+
+  if (laterButton) {
+    laterButton.disabled = pwaUpdateRequested;
+  }
 }
+
 
 function detectPwaUpdate(registration) {
   const waitingWorker = registration.waiting;
@@ -1299,9 +1326,105 @@ window.addEventListener('load', () => {
   const nowButton =
     document.getElementById('pwaUpdateNow');
 
-  if (nowButton) {
-    nowButton.disabled = true;
+ 
+  const updateStatus =
+    document.getElementById('pwaUpdateStatus');
+
+  function resetPwaUpdateRequest(message) {
+    clearTimeout(pwaUpdateTimer);
+    pwaUpdateTimer = null;
+    pwaUpdateRequested = false;
+
+    if (updateStatus) {
+      updateStatus.textContent = message;
+    }
+
+    if (pwaRegistration) {
+      detectPwaUpdate(pwaRegistration);
+    } else {
+      renderPwaUpdateNotice();
+    }
   }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener(
+      'controllerchange',
+      () => {
+        if (!pwaUpdateRequested || pwaReloading) {
+          return;
+        }
+
+        pwaReloading = true;
+
+        clearTimeout(pwaUpdateTimer);
+        pwaUpdateTimer = null;
+
+        if (updateStatus) {
+          updateStatus.textContent =
+            '更新が完了しました。再読み込みします。';
+        }
+
+        window.location.reload();
+      }
+    );
+  }
+
+  if (nowButton) {
+    nowButton.addEventListener('click', () => {
+      if (pwaUpdateRequested || pwaReloading) return;
+
+      if (!pwaRegistration) return;
+
+      const waitingWorker = pwaRegistration.waiting;
+
+      if (
+        !waitingWorker ||
+        waitingWorker.state !== 'installed'
+      ) {
+        detectPwaUpdate(pwaRegistration);
+        return;
+      }
+
+      if (!navigator.onLine) {
+        if (updateStatus) {
+          updateStatus.textContent =
+            '通信を再開してから更新してください。';
+        }
+        return;
+      }
+
+      pwaUpdateRequested = true;
+      pwaUpdateDeferred = false;
+
+      if (updateStatus) {
+        updateStatus.textContent =
+          '更新しています。しばらくお待ちください。';
+      }
+
+      renderPwaUpdateNotice();
+
+      try {
+        pwaUpdateTimer = setTimeout(() => {
+          resetPwaUpdateRequest(
+            '更新の完了を確認できませんでした。' +
+            '少し待ってから状態を確認してください。'
+          );
+        }, 30000);
+
+        waitingWorker.postMessage({
+          type: 'SKIP_WAITING'
+        });
+
+      } catch (error) {
+        console.warn('PWA update failed:', error);
+
+        resetPwaUpdateRequest(
+          '更新指示の送信に失敗しました。'
+        );
+      }
+    });
+  }
+
 
   if (laterButton) {
     laterButton.addEventListener('click', () => {

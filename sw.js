@@ -1,5 +1,8 @@
 
-const CACHE_NAME = 'mystic-oracle-v11-release-1';
+
+const CACHE_PREFIX = 'mo-release-';
+const CACHE_NAME = CACHE_PREFIX + 'v12-1';
+
 
 const CARD_NAMES = [
   '00_fool.png',
@@ -52,10 +55,10 @@ self.addEventListener('activate', event => {
     Promise.all([
       caches.keys().then(keys =>
         Promise.all(
-          keys
+          keys            
             .filter(k =>
-              k.startsWith('mystic-oracle-') &&
-              k !== CACHE_NAME
+            k.startsWith(CACHE_PREFIX) &&
+            k !== CACHE_NAME
             )
             .map(k => caches.delete(k))
         )
@@ -84,7 +87,13 @@ self.addEventListener('fetch', event => {
           }
           return response;
         })
-        .catch(() => caches.match('./index.html'))
+        
+.catch(() =>
+  caches.match('./index.html', {
+    cacheName: CACHE_NAME
+  })
+)
+
     );
     return;
   }
@@ -99,6 +108,12 @@ self.addEventListener('fetch', event => {
         }
         return response;
       })
-      .catch(() => caches.match(request))
+      
+.catch(() =>
+  caches.match(request, {
+    cacheName: CACHE_NAME
+  })
+)
+
   );
 });

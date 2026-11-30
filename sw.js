@@ -42,13 +42,21 @@ const OFFLINE_FILES = [
   './oracle-images/oracle-' + String(i + 1).padStart(2, '0') + '.png')
 ];
 
+
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(OFFLINE_FILES))
+      .then(cache =>
+        cache.addAll(
+          OFFLINE_FILES.map(url =>
+            new Request(url, { cache: 'reload' })
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
+
 
 self.addEventListener('activate', event => {
   event.waitUntil(
@@ -68,52 +76,60 @@ self.addEventListener('activate', event => {
   );
 });
 
+
+/* Ver.1.2: 安全なキャッシュ取得処理 */
 self.addEventListener('fetch', event => {
   const request = event.request;
+  const url = new URL(request.url);
 
   if (
     request.method !== 'GET' ||
-    new URL(request.url).origin !== self.location.origin
+    url.origin !== self.location.origin ||
+    !url.href.startsWith(self.registration.scope)
   ) return;
 
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME)
-              .then(cache => cache.put('./index.html', copy));
-          }
-          return response;
-        })
-        
-.catch(() =>
-  caches.match('./index.html', {
-    cacheName: CACHE_NAME
-  })
-)
-
-    );
-    return;
-  }
-
   event.respondWith(
-    fetch(request)
-      .then(response => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME)
-            .then(cache => cache.put(request, copy));
-        }
-        return response;
-      })
-      
-.catch(() =>
-  caches.match(request, {
-    cacheName: CACHE_NAME
-  })
-)
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
 
+      const cacheKey =
+        request.mode === 'navigate'
+          ? './index.html'
+          : request;
+
+      const cachedResponse = await cache.match(cacheKey);
+
+      if (cachedResponse) {
+        return cachedResponse;
+      }
+
+      try {
+        const response = await fetch(request);
+
+        if (
+          response.ok &&
+          response.status === 200 &&
+          request.mode !== 'navigate'
+        ) {
+          try {
+            await cache.put(request, response.clone());
+          } catch (error) {
+            console.warn('Cache write failed:', error);
+          }
+        }
+
+        return response;
+      } catch (error) {
+        return new Response(
+          'Offline: resource unavailable.',
+          {
+            status: 503,
+            headers: {
+              'Content-Type': 'text/plain; charset=utf-8'
+            }
+          }
+        );
+      }
+    })()
   );
 });

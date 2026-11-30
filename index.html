@@ -219,11 +219,59 @@
     font-size: 14px;
   }
 
+
   #cardGuideSearchClear {
     width: 100%;
   }
 }
-</style></head><body><main class="shell"><div class="top" aria-hidden="true">☾ ✦ ☽</div><h1>Mystic Oracle</h1><p class="sub">月夜のタロット — 大アルカナ22枚</p><div class="fortune-switch" role="group" aria-label="占いの種類を選択">
+</style></head><body><main class="shell"><div class="top" aria-hidden="true">☾ ✦ ☽</div><h1>Mystic Oracle</h1>
+<p class="sub">月夜のタロット — 大アルカナ22枚</p>
+
+<!-- Ver.1.2: PWA更新通知 -->
+<section
+  id="pwaUpdateNotice"
+  aria-labelledby="pwaUpdateTitle"
+  hidden
+>
+  <h2 id="pwaUpdateTitle">
+    🔄 新しいバージョンがあります
+  </h2>
+
+  <p>
+    新しい機能や改善内容をご利用いただけます。
+    鑑定や学習が終わってから更新してください。
+  </p>
+
+  <p>
+    通常の更新では保存済みの鑑定履歴は
+    削除されません。
+  </p>
+
+  <div class="pwa-update-actions">
+    <button
+      type="button"
+      id="pwaUpdateLater"
+    >
+      あとで更新
+    </button>
+
+    <button
+      type="button"
+      id="pwaUpdateNow"
+    >
+      今すぐ更新
+    </button>
+  </div>
+
+  <p
+    id="pwaUpdateStatus"
+    role="status"
+    aria-live="polite"
+  ></p>
+</section>
+
+<div class="fortune-switch" role="group" aria-label="占いの種類を選択">
+
   <button type="button" id="tarotMode" class="active" aria-pressed="true">☾ タロット占い</button>
   <button type="button" id="oracleMode" aria-pressed="false">✦ オラクル占い</button>
 </div><div class="card-guide-entry">
@@ -1264,6 +1312,81 @@ if (
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
+
+/* Ver.1.2: PWA更新通知 */
+#pwaUpdateNotice {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 16px auto;
+  padding: 16px;
+  background: #302342;
+  border: 1px solid #bca064;
+  border-radius: 14px;
+  color: #f3eafc;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+#pwaUpdateNotice[hidden] {
+  display: none !important;
+}
+
+#pwaUpdateNotice h2 {
+  margin: 0 0 12px;
+  color: #e6c783;
+  font-size: 18px;
+}
+
+#pwaUpdateNotice p {
+  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+#pwaUpdateNotice .pwa-update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+#pwaUpdateNotice button {
+  flex: 1 1 130px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+#pwaUpdateLater {
+  background: #24183f;
+  border: 1px solid #8c789e;
+  color: #f3eafc;
+}
+
+#pwaUpdateNow {
+  background: #dfc181;
+  border: 1px solid #dfc181;
+  color: #241831;
+  font-weight: bold;
+}
+
+#pwaUpdateNotice button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+#pwaUpdateNotice button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+#pwaUpdateStatus {
+  color: #e6c783;
+  font-size: 13px;
+}
+
 </style>
 <button id="backToTopBtn" type="button" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">↑ トップへ戻る</button>
 

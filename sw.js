@@ -43,6 +43,7 @@ const OFFLINE_FILES = [
 ];
 
 
+
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -53,8 +54,18 @@ self.addEventListener('install', event => {
           )
         )
       )
-      .then(() => self.skipWaiting())
   );
+});
+
+
+/* Ver.1.2: 利用者の更新指示を受信 */
+self.addEventListener('message', event => {
+  if (
+    event.data &&
+    event.data.type === 'SKIP_WAITING'
+  ) {
+    event.waitUntil(self.skipWaiting());
+  }
 });
 
 

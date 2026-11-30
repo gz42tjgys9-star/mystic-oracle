@@ -58,15 +58,77 @@ self.addEventListener('install', event => {
 });
 
 
-/* Ver.1.2: 利用者の更新指示を受信 */
+
+/* Ver.1.2: 安全な更新指示受信・複数画面対策 */
 self.addEventListener('message', event => {
   if (
-    event.data &&
-    event.data.type === 'SKIP_WAITING'
-  ) {
-    event.waitUntil(self.skipWaiting());
-  }
+    !event.data ||
+    event.data.type !== 'SKIP_WAITING'
+  ) return;
+
+  event.waitUntil(
+    (async () => {
+      try {
+        const windowClients =
+          await self.clients.matchAll({
+            type: 'window',
+            includeUncontrolled: true
+          });
+
+        const appClients = windowClients.filter(
+          client =>
+            client.url.startsWith(
+              self.registration.scope
+            )
+        );
+
+        const sourceClient = event.source;
+
+        if (
+          !sourceClient ||
+          !appClients.some(
+            client => client.id === sourceClient.id
+          )
+        ) {
+          if (sourceClient) {
+            sourceClient.postMessage({
+              type: 'UPDATE_FAILED',
+              reason: 'INVALID_CLIENT'
+            });
+          }
+
+          return;
+        }
+
+        if (appClients.length > 1) {
+          sourceClient.postMessage({
+            type: 'UPDATE_BLOCKED',
+            reason: 'OTHER_WINDOWS_OPEN',
+            clientCount: appClients.length
+          });
+
+          return;
+        }
+
+        await self.skipWaiting();
+
+      } catch (error) {
+        console.warn(
+          'PWA update activation failed:',
+          error
+        );
+
+        if (event.source) {
+          event.source.postMessage({
+            type: 'UPDATE_FAILED',
+            reason: 'ACTIVATION_ERROR'
+          });
+        }
+      }
+    })()
+  );
 });
+
 
 
 self.addEventListener('activate', event => {

@@ -389,9 +389,15 @@ cardGuideClose.addEventListener("click", closeCardGuide);
 cardGuideCloseTop.addEventListener("click", closeCardGuide);
 
 /* Ver.1.1: Card Guide basic list */
+
 const cardGuideList = document.getElementById("cardGuideList");
 const cardGuideDetail = document.getElementById("cardGuideDetail");
+
+/* Ver.1.2: カード図鑑のスクロール位置保持 */
+let cardGuideSavedScrollY = 0;
+
 function renderCardGuideDetail(card) {
+
   if (!cardGuideDetail || !cardGuideList) return;
 
   cardGuideDetail.replaceChildren();
@@ -501,14 +507,19 @@ backButton.className = "secondary";
 backButton.textContent = "← カード一覧へ戻る";
 
 
+
 backButton.addEventListener("click", () => {
   cardGuideDetail.hidden = true;
   cardGuideList.hidden = false;
-  cardGuideScreen.scrollIntoView({
-    behavior: "auto",
-    block: "start"
+
+  requestAnimationFrame(() => {
+    window.scrollTo({
+      top: cardGuideSavedScrollY,
+      behavior: "instant"
+    });
   });
 });
+
   
 
 cardGuideDetail.appendChild(backButton);
@@ -643,9 +654,12 @@ filteredCards.forEach((card) => {
 
     const item = document.createElement("div");
     item.className = "card-guide-item";
-    item.addEventListener("click", () => {
-    renderCardGuideDetail(card);
-    });
+ 
+item.addEventListener("click", () => {
+  cardGuideSavedScrollY = window.scrollY;
+  renderCardGuideDetail(card);
+});
+
     const typeLabel =
       card.type === "tarot" ? "タロット" : "オラクル";
 

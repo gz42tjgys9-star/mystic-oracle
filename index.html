@@ -1346,10 +1346,62 @@ window.addEventListener('load', () => {
     }
   }
 
+  
   if ('serviceWorker' in navigator) {
+
+    /* Ver.1.2: 更新保留・失敗通知の受信 */
+    navigator.serviceWorker.addEventListener(
+      'message',
+      event => {
+        if (
+          !event.data ||
+          !pwaUpdateRequested ||
+          pwaReloading ||
+          !pwaRegistration ||
+          !pwaRegistration.waiting ||
+          event.source !== pwaRegistration.waiting
+        ) return;
+
+        const data = event.data;
+
+        if (data.type === 'UPDATE_BLOCKED') {
+          if (data.reason === 'OTHER_WINDOWS_OPEN') {
+            resetPwaUpdateRequest(
+              '更新を一時保留しました。' +
+              'Mystic Oracleが複数の画面で開かれています。' +
+              '他のMystic Oracle画面を閉じてから、' +
+              'もう一度「今すぐ更新」を押してください。'
+            );
+          } else {
+            resetPwaUpdateRequest(
+              '更新を一時保留しました。' +
+              '利用状況を確認してから再度お試しください。'
+            );
+          }
+
+          return;
+        }
+
+        if (data.type === 'UPDATE_FAILED') {
+          if (data.reason === 'INVALID_CLIENT') {
+            resetPwaUpdateRequest(
+              '更新元の画面を確認できませんでした。' +
+              '少し待ってから再度お試しください。'
+            );
+          } else {
+            resetPwaUpdateRequest(
+              '更新処理を開始できませんでした。' +
+              '少し待ってから再度お試しください。'
+            );
+          }
+        }
+      }
+    );
+
     navigator.serviceWorker.addEventListener(
       'controllerchange',
       () => {
+
         if (!pwaUpdateRequested || pwaReloading) {
           return;
         }

@@ -271,6 +271,7 @@
 
 </section>
 
+
 <button
   type="button"
   id="pwaUpdateReminder"
@@ -281,7 +282,32 @@
   🔄 更新があります（詳細を表示）
 </button>
 
+<!-- Ver.1.2: 手動再読み込み通知 -->
+<section
+  id="pwaReloadNotice"
+  aria-labelledby="pwaReloadTitle"
+  hidden
+>
+  <h2 id="pwaReloadTitle">
+    🔄 新しいバージョンの準備が完了しました
+  </h2>
+
+  <p role="status" aria-live="polite">
+    新しいバージョンへの切り替えが行われました。
+    現在の鑑定や学習が終わってから、
+    画面を再読み込みしてください。
+  </p>
+
+  <button
+    type="button"
+    id="pwaReloadButton"
+  >
+    画面を再読み込み
+  </button>
+</section>
+
 <div class="fortune-switch" role="group" aria-label="占いの種類を選択">
+
 
 
   <button type="button" id="tarotMode" class="active" aria-pressed="true">☾ タロット占い</button>
@@ -1240,9 +1266,18 @@ window.addEventListener('focus',()=>{if(!$('dailyPanel').hidden)renderDaily()});
 let pwaRegistration = null;
 let pwaWaitingWorker = null;
 let pwaUpdateDeferred = false;
+
 let pwaUpdateRequested = false;
 let pwaReloading = false;
 let pwaUpdateTimer = null;
+let pwaManualReloadRequired = false;
+
+let pwaPreviousController =
+  'serviceWorker' in navigator
+    ? navigator.serviceWorker.controller
+    : null;
+
+
 
 
 function renderPwaUpdateNotice() {
@@ -1252,7 +1287,18 @@ function renderPwaUpdateNotice() {
   const reminder =
     document.getElementById('pwaUpdateReminder');
 
-  if (!notice || !reminder) return;
+  const reloadNotice =
+    document.getElementById('pwaReloadNotice');
+
+  if (!notice || !reminder || !reloadNotice) return;
+
+  reloadNotice.hidden = !pwaManualReloadRequired;
+
+  if (pwaManualReloadRequired) {
+    notice.hidden = true;
+    reminder.hidden = true;
+    return;
+  }
 
   const updateAvailable = Boolean(
     pwaRegistration &&
@@ -1398,27 +1444,73 @@ window.addEventListener('load', () => {
       }
     );
 
+   
+    /* Ver.1.2: 安全な切り替え・再読み込み制御 */
     navigator.serviceWorker.addEventListener(
       'controllerchange',
       () => {
+        const currentController =
+          navigator.serviceWorker.controller;
 
-        if (!pwaUpdateRequested || pwaReloading) {
+        const previousController =
+          pwaPreviousController;
+
+        pwaPreviousController = currentController;
+
+        if (
+          !currentController ||
+          currentController === previousController ||
+          pwaReloading
+        ) return;
+
+        /* 初回登録時は再読み込みしない */
+        if (!previousController) {
           return;
         }
-
-        pwaReloading = true;
 
         clearTimeout(pwaUpdateTimer);
         pwaUpdateTimer = null;
 
-        if (updateStatus) {
-          updateStatus.textContent =
-            '更新が完了しました。再読み込みします。';
+        /* 利用者が指示した通常の更新 */
+        if (pwaUpdateRequested) {
+          pwaReloading = true;
+
+          if (updateStatus) {
+            updateStatus.textContent =
+              '更新が完了しました。再読み込みします。';
+          }
+
+          window.location.reload();
+          return;
         }
 
-        window.location.reload();
+        /* 遅延更新・予期しない切り替え */
+        pwaUpdateRequested = false;
+        pwaUpdateDeferred = false;
+        pwaWaitingWorker = null;
+        pwaManualReloadRequired = true;
+
+        renderPwaUpdateNotice();
       }
     );
+
+    const reloadButton =
+      document.getElementById('pwaReloadButton');
+
+    if (reloadButton) {
+      reloadButton.addEventListener('click', () => {
+        if (
+          !pwaManualReloadRequired ||
+          pwaReloading
+        ) return;
+
+        pwaReloading = true;
+        reloadButton.disabled = true;
+
+        window.location.reload();
+      });
+    }
+
   }
 
   if (nowButton) {
@@ -1667,6 +1759,52 @@ if (
 
 #pwaUpdateReminder[hidden] {
   display: none !important;
+}
+
+
+/* Ver.1.2: 手動再読み込み通知 */
+#pwaReloadNotice {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 16px auto;
+  padding: 16px;
+  background: #302342;
+  border: 1px solid #bca064;
+  border-radius: 14px;
+  color: #f3eafc;
+}
+
+#pwaReloadNotice[hidden] {
+  display: none !important;
+}
+
+#pwaReloadNotice h2 {
+  margin: 0 0 12px;
+  color: #e6c783;
+  font-size: 18px;
+}
+
+#pwaReloadNotice p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+#pwaReloadButton {
+  width: 100%;
+  min-height: 44px;
+  padding: 12px;
+  margin-top: 12px;
+  background: #dfc181;
+  border: 1px solid #dfc181;
+  border-radius: 10px;
+  color: #241831;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+#pwaReloadButton:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
 }
 
 </style>

@@ -150,6 +150,7 @@ self.addEventListener('activate', event => {
 });
 
 
+
 /* Ver.1.2: 安全なキャッシュ取得処理 */
 self.addEventListener('fetch', event => {
   const request = event.request;
@@ -163,23 +164,41 @@ self.addEventListener('fetch', event => {
 
   event.respondWith(
     (async () => {
-      const cache = await caches.open(CACHE_NAME);
+      let cache = null;
 
       const cacheKey =
         request.mode === 'navigate'
           ? './index.html'
           : request;
 
-      const cachedResponse = await cache.match(cacheKey);
-
-      if (cachedResponse) {
-        return cachedResponse;
+      /* キャッシュを開く */
+      try {
+        cache = await caches.open(CACHE_NAME);
+      } catch (error) {
+        console.warn('Cache open failed:', error);
       }
 
+      /* キャッシュから取得する */
+      if (cache) {
+        try {
+          const cachedResponse =
+            await cache.match(cacheKey);
+
+          if (cachedResponse) {
+            return cachedResponse;
+          }
+        } catch (error) {
+          console.warn('Cache match failed:', error);
+        }
+      }
+
+      /* ネットワークから取得する */
       try {
         const response = await fetch(request);
 
+        /* キャッシュへの保存 */
         if (
+          cache &&
           response.ok &&
           response.status === 200 &&
           request.mode !== 'navigate'
@@ -192,7 +211,10 @@ self.addEventListener('fetch', event => {
         }
 
         return response;
+
       } catch (error) {
+        console.warn('Network fetch failed:', error);
+
         return new Response(
           'Offline: resource unavailable.',
           {
@@ -206,3 +228,4 @@ self.addEventListener('fetch', event => {
     })()
   );
 });
+

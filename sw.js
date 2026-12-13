@@ -43,6 +43,26 @@ const OFFLINE_FILES = [
 ];
 
 
+/* Ver.1.2: 事前キャッシュ対象URLの管理 */
+const PRECACHE_URLS = new Set(
+  OFFLINE_FILES.map(file =>
+    new URL(
+      file,
+      self.registration.scope
+    ).href
+  )
+);
+
+function isPrecachedResource(request) {
+  const url = new URL(request.url);
+
+  url.search = '';
+  url.hash = '';
+
+  return PRECACHE_URLS.has(url.href);
+}
+
+
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -196,12 +216,15 @@ self.addEventListener('fetch', event => {
       try {
         const response = await fetch(request);
 
+       
         /* キャッシュへの保存 */
+        /* 事前キャッシュ対象への混在を防止 */
         if (
           cache &&
           response.ok &&
           response.status === 200 &&
-          request.mode !== 'navigate'
+          request.mode !== 'navigate' &&
+          !isPrecachedResource(request)
         ) {
           try {
             await cache.put(request, response.clone());
@@ -209,6 +232,7 @@ self.addEventListener('fetch', event => {
             console.warn('Cache write failed:', error);
           }
         }
+
 
         return response;
 

@@ -1272,7 +1272,9 @@ let pwaUpdateRequested = false;
 let pwaRequestedWorker = null;
 let pwaReloading = false;
 
+
 let pwaUpdateTimer = null;
+let pwaUpdateTimedOut = false;
 let pwaManualReloadRequired = false;
 
 let pwaPreviousController =
@@ -1324,14 +1326,27 @@ function renderPwaUpdateNotice() {
   const laterButton =
     document.getElementById('pwaUpdateLater');
 
+
   if (pwaUpdateRequested) {
     notice.hidden = false;
     reminder.hidden = true;
   }
 
+  /* Ver.1.2: タイムアウト時の通知維持 */
+  if (pwaUpdateTimedOut) {
+    notice.hidden = pwaUpdateDeferred;
+    reminder.hidden = !pwaUpdateDeferred;
+  }
+
   if (nowButton) {
+    nowButton.textContent = pwaUpdateTimedOut
+      ? '状態を再確認'
+      : '今すぐ更新';
+
     nowButton.disabled =
-      !updateAvailable || pwaUpdateRequested;
+      pwaReloading ||
+      pwaUpdateRequested ||
+      (!updateAvailable && !pwaUpdateTimedOut);
   }
 
   if (laterButton) {
@@ -1357,9 +1372,13 @@ function detectPwaUpdate(registration) {
 
       console.info('PWA update is ready.');
     }
+ 
   } else {
     pwaWaitingWorker = null;
-    pwaUpdateDeferred = false;
+
+    if (!pwaUpdateTimedOut) {
+      pwaUpdateDeferred = false;
+    }
   }
 
   renderPwaUpdateNotice();
@@ -1529,9 +1548,23 @@ window.addEventListener('load', () => {
 
   }
 
+ 
   if (nowButton) {
     nowButton.addEventListener('click', () => {
-      if (pwaUpdateRequested || pwaReloading) return;
+      if (
+        pwaUpdateRequested ||
+        pwaReloading ||
+        pwaManualReloadRequired
+      ) return;
+
+      /* タイムアウト後は更新指示を再送しない */
+      if (pwaUpdateTimedOut) {
+        pwaReloading = true;
+        nowButton.disabled = true;
+
+        window.location.reload();
+        return;
+      }
 
       if (!pwaRegistration) return;
 
@@ -1567,10 +1600,16 @@ window.addEventListener('load', () => {
       renderPwaUpdateNotice();
 
       try {
+        
         pwaUpdateTimer = setTimeout(() => {
+          pwaUpdateTimedOut = true;
+          pwaUpdateDeferred = false;
+
           resetPwaUpdateRequest(
             '更新の完了を確認できませんでした。' +
-            '少し待ってから状態を確認してください。'
+            '更新処理が続いている可能性があります。' +
+            '鑑定や学習が終わってから、' +
+            '「状態を再確認」を押してください。'
           );
         }, 30000);
 
